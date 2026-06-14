@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Emotional Roller Coaster — B1/B2 Flashcards</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f4f0;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 16px}
+.header{width:100%;max-width:480px;display:flex;justify-content:space-between;align-items:center;margin-bottom:20px}
+.header h1{font-size:15px;font-weight:500;color:#222}
+.progress{font-size:13px;color:#888}
+.card-wrap{width:100%;max-width:420px;height:230px;perspective:1000px;cursor:pointer;margin-bottom:16px}
+.card-inner{width:100%;height:100%;position:relative;transform-style:preserve-3d;transition:transform 0.45s cubic-bezier(.4,0,.2,1)}
+.card-wrap.flipped .card-inner{transform:rotateY(180deg)}
+.card-face{position:absolute;inset:0;backface-visibility:hidden;border-radius:14px;border:1px solid #e0dfd8;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:24px;text-align:center;background:#fff}
+.card-back{transform:rotateY(180deg)}
+.band{height:5px;border-radius:3px;width:56px;margin-bottom:12px}
+.word{font-size:30px;font-weight:500;color:#111;margin-bottom:6px}
+.tag{font-size:11px;letter-spacing:.05em;color:#aaa}
+.hint{font-size:11px;color:#bbb;margin-top:14px}
+.synonym{font-size:13px;font-weight:500;background:#f2f1ec;color:#555;padding:3px 12px;border-radius:8px;margin-bottom:14px}
+.story{font-size:13px;color:#333;line-height:1.65;font-style:italic}
+.audio-bar{display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:14px;width:100%;max-width:420px}
+.audio-bar button{display:flex;align-items:center;gap:5px;padding:7px 14px;font-size:12px;border:1px solid #ddd;border-radius:8px;background:#fff;cursor:pointer;color:#444;transition:background .15s}
+.audio-bar button:hover{background:#f0efe9}
+.audio-bar button.playing{background:#e8f5ee;border-color:#1D9E75;color:#0f6e56}
+.nav{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.nav button{padding:8px 22px;font-size:13px;border:1px solid #ddd;border-radius:8px;background:#fff;cursor:pointer;color:#333;transition:background .15s}
+.nav button:hover{background:#f0efe9}
+.dots{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;max-width:420px;margin-bottom:24px}
+.dot{width:8px;height:8px;border-radius:50%;background:#ddd;cursor:pointer;transition:background .2s}
+.dot.active{background:#333}
+.dot.seen{background:#bbb}
+.speed-row{display:flex;align-items:center;gap:10px;margin-bottom:20px}
+.speed-row label{font-size:12px;color:#888}
+.speed-row input{width:110px;accent-color:#1D9E75}
+.speed-val{font-size:12px;color:#888;min-width:30px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Emotional Roller Coaster</h1>
+  <span class="progress" id="prog">1 / 16</span>
+</div>
+
+<div class="card-wrap" id="card" onclick="flipCard()">
+  <div class="card-inner">
+    <div class="card-face">
+      <div class="band" id="band"></div>
+      <div class="word" id="word"></div>
+      <div class="tag" id="tag"></div>
+      <div class="hint">tap to flip</div>
+    </div>
+    <div class="card-face card-back">
+      <div class="synonym" id="syn"></div>
+      <div class="story" id="story"></div>
+    </div>
+  </div>
+</div>
+
+<div class="audio-bar">
+  <button id="btn-play" onclick="playAudio(event)">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+    play
+  </button>
+  <button id="btn-stop" onclick="stopAudio(event)">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="6" width="12" height="12"/></svg>
+    stop
+  </button>
+</div>
+
+<div class="speed-row">
+  <label>speed:</label>
+  <input type="range" id="speedSlider" min="0.5" max="1.5" step="0.1" value="1.0" oninput="setSpeed(this.value)">
+  <span class="speed-val" id="speedVal">1.0×</span>
+</div>
+
+<div class="nav">
+  <button onclick="go(-1)">← prev</button>
+  <button onclick="flipCard()">flip</button>
+  <button onclick="go(1)">next →</button>
+</div>
+
+<div class="dots" id="dots"></div>
+
+<script>
+const BASE = 'https://mike-practis.github.io/roller-coaster/audio/';
+
+const cards = [
+  {word:'elated',tag:'peak joy',color:'#1D9E75',syn:'overjoyed',story:"She opened the letter with shaking hands. 'I got in!' she screamed. Her mother burst into tears. They danced in the kitchen for five full minutes."},
+  {word:'apprehensive',tag:'low-level fear',color:'#E24B4A',syn:'uneasy',story:"He sat outside the office, leg bouncing. The meeting was in three minutes. He didn't know why, but something felt off."},
+  {word:'nostalgic',tag:'bittersweet',color:'#7F77DD',syn:'wistful',story:"The old song came on the radio. She stopped washing the dishes and stared out the window. It smelled like her grandmother's house."},
+  {word:'devastated',tag:'deep grief',color:'#D85A30',syn:'crushed',story:"He stared at the empty chair at the dinner table. Nobody spoke. The soup went cold."},
+  {word:'relieved',tag:'release of tension',color:'#639922',syn:'unburdened',story:"The test result came back negative. She exhaled for what felt like the first time in a week and called her sister."},
+  {word:'furious',tag:'intense anger',color:'#E24B4A',syn:'enraged',story:"He found the email. He read it twice. He closed the laptop and went for a walk before he said anything he'd regret."},
+  {word:'melancholy',tag:'gentle sadness',color:'#7F77DD',syn:'wistful sorrow',story:"It was raining again. She sat by the window with cold tea. Nothing was wrong, exactly. She just felt the weight of things."},
+  {word:'exhilarated',tag:'thrilling excitement',color:'#1D9E75',syn:'thrilled',story:"The rollercoaster hit the drop. She screamed—not from fear, but because her body didn't know what else to do with that much joy."},
+  {word:'ashamed',tag:'social pain',color:'#D85A30',syn:'mortified',story:"She'd said the wrong thing at the meeting. Everyone went quiet. On the drive home, she replayed it seventeen times."},
+  {word:'hopeful',tag:'anticipation',color:'#639922',syn:'optimistic',story:"He planted the seeds even though the season was late. Maybe this time, he thought. Maybe this time it would work."},
+  {word:'overwhelmed',tag:'emotional overload',color:'#BA7517',syn:'swamped',story:"Three deadlines, an unanswered text, and a sink full of dishes. She sat on the bathroom floor. Just for a moment."},
+  {word:'content',tag:'quiet happiness',color:'#1D9E75',syn:'at peace',story:"Sunday afternoon. The book was good. The tea was warm. She had nowhere to be. It was enough."},
+  {word:'jealous',tag:'social comparison',color:'#D85A30',syn:'envious',story:"He liked the photo and then regretted it. Why did everything come so easily to them? He closed the app and opened it again."},
+  {word:'moved',tag:'emotional resonance',color:'#7F77DD',syn:'touched',story:"The speech was simple. Just a father talking about his daughter. Half the room was crying before he reached the end."},
+  {word:'anxious',tag:'chronic worry',color:'#BA7517',syn:'on edge',story:"She checked the door twice, then once more from the car. The whole drive she couldn't shake the feeling she'd forgotten something."},
+  {word:'grateful',tag:'warm appreciation',color:'#1D9E75',syn:'thankful',story:"He didn't say much. He just held her hand the whole time. Later, she realised that was the kindest thing anyone had ever done."},
+];
+
+let cur = 0, flipped = false, seen = new Set();
+let activeAudio = null;
+
+function stopAudio(e) {
+  if(e) e.stopPropagation();
+  if(activeAudio){ activeAudio.pause(); activeAudio.currentTime = 0; activeAudio = null; }
+  document.getElementById('btn-play').classList.remove('playing');
+}
+
+function playAudio(e) {
+  if(e) e.stopPropagation();
+  stopAudio(null);
+  const a = new Audio(BASE + cards[cur].word + '.mp3');
+  a.playbackRate = parseFloat(document.getElementById('speedSlider').value);
+  a.play().catch(()=>{});
+  activeAudio = a;
+  const btn = document.getElementById('btn-play');
+  btn.classList.add('playing');
+  a.onended = () => { btn.classList.remove('playing'); activeAudio = null; };
+}
+
+function setSpeed(v) {
+  document.getElementById('speedVal').textContent = parseFloat(v).toFixed(1) + '×';
+  if(activeAudio) activeAudio.playbackRate = parseFloat(v);
+}
+
+function render() {
+  const c = cards[cur];
+  document.getElementById('word').textContent = c.word;
+  document.getElementById('tag').textContent = c.tag;
+  document.getElementById('band').style.background = c.color;
+  document.getElementById('syn').textContent = '≈ ' + c.syn;
+  document.getElementById('story').textContent = '\u201c' + c.story + '\u201d';
+  document.getElementById('prog').textContent = (cur+1) + ' / ' + cards.length;
+  document.getElementById('card').classList.remove('flipped');
+  flipped = false;
+  seen.add(cur);
+  renderDots();
+  stopAudio(null);
+}
+
+function flipCard() {
+  flipped = !flipped;
+  document.getElementById('card').classList.toggle('flipped', flipped);
+}
+
+function go(d) {
+  cur = (cur + d + cards.length) % cards.length;
+  render();
+}
+
+function renderDots() {
+  document.getElementById('dots').innerHTML = cards.map((c,i) =>
+    `<div class="dot${i===cur?' active':seen.has(i)?' seen':''}" onclick="jump(${i})" title="${c.word}"></div>`
+  ).join('');
+}
+
+function jump(i) { cur = i; render(); }
+
+render();
+</script>
+</body>
+</html>
